@@ -578,5 +578,93 @@
 })();
 </script>
 
+
+<script id="currencyAwareExportScript">
+(function(){
+  function getActiveCurrencyState(){
+    var sel = document.getElementById('currencySelect');
+    var code = (sel && sel.value) ? sel.value : 'CAD';
+    var url = new URL(window.location.href);
+    url.searchParams.set('curr', code);
+    return { code: code, shareUrl: url.toString() };
+  }
+
+  function buildCsvPayload(state){
+    var lines = [
+      'meta_key,meta_value',
+      'app,TrueBuffer v1.3',
+      'currency,' + state.code,
+      'share_url,"' + state.shareUrl.replace(/"/g, '""') + '"',
+      'exported_at_utc,' + new Date().toISOString(),
+      '',
+      'section,label,value'
+    ];
+    var cards = document.querySelectorAll('.kpi, .metric, [class*="card"]');
+    cards.forEach(function(el){
+      var txt = (el.innerText || '').trim().replace(/\s+/g, ' ');
+      if (txt && txt.length < 140 && (txt.indexOf('CA$') !== -1 || txt.indexOf('%') !== -1 || txt.indexOf('Buffer') !== -1 || txt.indexOf('Margin') !== -1)) {
+        lines.push('kpi,"' + txt.replace(/"/g, '""') + '",');
+      }
+    });
+    var rows = document.querySelectorAll('table tr');
+    rows.forEach(function(tr, idx){
+      if (idx === 0) return;
+      var cols = Array.prototype.map.call(tr.querySelectorAll('th,td'), function(td){
+        return '"' + (td.innerText || '').trim().replace(/"/g, '""') + '"';
+      });
+      if (cols.length) lines.push('scenario,' + cols.join(','));
+    });
+    return lines.join('\n');
+  }
+
+  function wireExports(){
+    var state = getActiveCurrencyState();
+    var btns = Array.prototype.slice.call(document.querySelectorAll('button, a'));
+    btns.forEach(function(el){
+      var label = (el.textContent || '').trim().toLowerCase();
+      if (label.indexOf('download csv') !== -1 && !el.dataset.currCsvBound) {
+        el.dataset.currCsvBound = '1';
+        el.addEventListener('click', function(ev){
+          ev.preventDefault();
+          ev.stopImmediatePropagation();
+          var cur = getActiveCurrencyState();
+          var csv = buildCsvPayload(cur);
+          var blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+          var a = document.createElement('a');
+          a.href = URL.createObjectURL(blob);
+          a.download = 'truebuffer-' + cur.code.toLowerCase() + '.csv';
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          setTimeout(function(){ URL.revokeObjectURL(a.href); }, 1000);
+        }, true);
+      }
+      if (label.indexOf('copy summary') !== -1 && !el.dataset.currSumBound) {
+        el.dataset.currSumBound = '1';
+        el.addEventListener('click', function(){
+          setTimeout(function(){
+            var cur = getActiveCurrencyState();
+            var footer = '\nCurrency: ' + cur.code + ' | Link: ' + cur.shareUrl;
+            if (navigator.clipboard && navigator.clipboard.readText) {
+              navigator.clipboard.readText().then(function(prev){
+                var next = (prev || '').indexOf('Currency:') === -1 ? (prev + footer) : prev;
+                navigator.clipboard.writeText(next).catch(function(){});
+              }).catch(function(){});
+            }
+          }, 80);
+        }, true);
+      }
+    });
+    void state;
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', wireExports);
+  } else {
+    wireExports();
+  }
+})();
+</script>
+
 </body>
 </html>
