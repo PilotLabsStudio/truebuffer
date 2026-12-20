@@ -234,5 +234,92 @@
 })();
 </script>
 
+
+<script>
+(function(){
+  var actions = document.querySelector('.actions');
+  if (!actions) return;
+
+  function num(id, fb){
+    var el = document.getElementById(id);
+    var v = el ? parseFloat(el.value) : NaN;
+    return Number.isFinite(v) ? v : fb;
+  }
+  function txt(id){
+    var el = document.getElementById(id);
+    return el ? el.textContent.trim() : '';
+  }
+
+  var csvBtn = document.getElementById('csvBtnV13');
+  if (csvBtn) {
+    csvBtn.onclick = function(){
+      var orders = num('orders', 0);
+      var retRate = num('retRate', 0);
+      var retCost = num('retCost', 0);
+      var salvage = num('salvage', 0);
+      var cogs = num('cogs', 0);
+      var fx = num('fx', 0);
+      var price = num('price', 45);
+      var marginPct = num('marginPct', 22);
+      var r = retRate / 100, s = salvage / 100, f = fx / 100;
+      var bufferMo = (orders * r * retCost + orders * r * cogs * (1 - s)) * (1 + f);
+      var bufferPerOrder = orders > 0 ? bufferMo / orders : 0;
+      var rows = [
+        ['metric', 'value'],
+        ['orders_per_month', orders],
+        ['return_rate_pct', retRate],
+        ['return_label_handling_cad', retCost],
+        ['salvage_recovery_pct', salvage],
+        ['unit_cogs_cad', cogs],
+        ['fx_slippage_pct', fx],
+        ['unit_price_cad', price],
+        ['baseline_margin_pct', marginPct],
+        ['monthly_buffer_cad', bufferMo.toFixed(2)],
+        ['buffer_per_order_cad', bufferPerOrder.toFixed(2)],
+        ['margin_before_buffer', txt('mBefore')],
+        ['margin_after_buffer', txt('mAfter')],
+        ['effective_margin_pct', txt('mPct')],
+        ['break_even_return_pct', txt('beRate')]
+      ];
+      var csv = rows.map(function(row){
+        return row.map(function(cell){
+          var str = String(cell).replace(/"/g, '""');
+          return '"' + str + '"';
+        }).join(',');
+      }).join('\n') + '\n';
+      var blob = new Blob([csv], {type: 'text/csv;charset=utf-8;'});
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url;
+      a.download = 'truebuffer-v1.3-summary.csv';
+      a.click();
+      setTimeout(function(){ URL.revokeObjectURL(url); }, 1000);
+    };
+  }
+
+  if (!document.getElementById('copyLinkBtnV13')) {
+    var linkBtn = document.createElement('button');
+    linkBtn.id = 'copyLinkBtnV13';
+    linkBtn.type = 'button';
+    linkBtn.className = 'btn';
+    linkBtn.textContent = 'Copy Prefill Link';
+    linkBtn.onclick = function(){
+      var params = new URLSearchParams();
+      ['orders','retRate','retCost','salvage','cogs','fx','price','marginPct'].forEach(function(id){
+        var el = document.getElementById(id);
+        if (el && el.value !== '') params.set(id, el.value);
+      });
+      var shareUrl = location.origin + location.pathname + '?' + params.toString();
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(shareUrl).catch(function(){});
+      }
+      linkBtn.textContent = 'Link Copied';
+      setTimeout(function(){ linkBtn.textContent = 'Copy Prefill Link'; }, 1500);
+    };
+    actions.appendChild(linkBtn);
+  }
+})();
+</script>
+
 </body>
 </html>
