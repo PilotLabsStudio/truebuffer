@@ -30,6 +30,18 @@
   .actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 </style>
 
+
+<style id="taxModeUiStyle">
+  .tax-wrap { display: inline-flex; align-items: center; gap: 6px; margin-left: 8px; flex-wrap: wrap; }
+  .tax-wrap label { font-size: 12px; color: #9fb2de; }
+  #taxModeSelect, #taxRateInput {
+    background: #101933; color: #eef3ff; border: 1px solid #2b3f73;
+    border-radius: 6px; padding: 6px 8px; font-size: 13px;
+  }
+  #taxRateInput { width: 68px; }
+  #taxModeNote { font-size: 12px; color: #9fb2de; margin-top: 6px; }
+</style>
+
 </head>
 <body>
   <div class="card">
@@ -662,6 +674,127 @@
     document.addEventListener('DOMContentLoaded', wireExports);
   } else {
     wireExports();
+  }
+})();
+</script>
+
+
+<script id="taxModeUiScript">
+(function(){
+  function getInitialTax(){
+    var params = new URLSearchParams(window.location.search);
+    var mode = (params.get('taxmode') || '').toLowerCase();
+    var rate = parseFloat(params.get('taxrate') || '');
+    try {
+      if (mode !== 'inclusive' && mode !== 'exclusive') {
+        mode = (localStorage.getItem('truebuffer_tax_mode') || 'exclusive').toLowerCase();
+      }
+      if (isNaN(rate)) {
+        rate = parseFloat(localStorage.getItem('truebuffer_tax_rate') || '0');
+      }
+    } catch (e) {}
+    if (mode !== 'inclusive' && mode !== 'exclusive') mode = 'exclusive';
+    if (isNaN(rate) || rate < 0 || rate > 100) rate = 0;
+    return { mode: mode, rate: rate };
+  }
+
+  function ensureTaxControls(){
+    if (document.getElementById('taxModeSelect')) return;
+    var currSel = document.getElementById('currencySelect');
+    var wrap = document.createElement('div');
+    wrap.className = 'tax-wrap';
+    wrap.innerHTML =
+      '<label for="taxModeSelect">Tax</label>' +
+      '<select id="taxModeSelect">' +
+        '<option value="exclusive">Tax-Exclusive</option>' +
+        '<option value="inclusive">Tax-Inclusive (VAT/GST)</option>' +
+      '</select>' +
+      '<label for="taxRateInput">Rate %</label>' +
+      '<input id="taxRateInput" type="number" min="0" max="100" step="0.5" value="0" />';
+
+    if (currSel && currSel.parentNode) {
+      currSel.parentNode.insertAdjacentElement('afterend', wrap);
+    } else {
+      var h1 = document.querySelector('h1');
+      if (h1 && h1.parentNode) h1.parentNode.appendChild(wrap);
+    }
+
+    var note = document.createElement('div');
+    note.id = 'taxModeNote';
+    var anchor = document.querySelector('table') || document.querySelector('.actions');
+    if (anchor && anchor.parentNode) {
+      anchor.parentNode.insertBefore(note, anchor.nextSibling);
+    }
+  }
+
+  function syncUrlAndStorage(mode, rate){
+    try {
+      localStorage.setItem('truebuffer_tax_mode', mode);
+      localStorage.setItem('truebuffer_tax_rate', String(rate));
+    } catch (e) {}
+    var url = new URL(window.location.href);
+    url.searchParams.set('taxmode', mode);
+    url.searchParams.set('taxrate', String(rate));
+    window.history.replaceState({}, '', url.toString());
+  }
+
+  function updateTaxNote(mode, rate){
+    var note = document.getElementById('taxModeNote');
+    if (!note) return;
+    if (mode === 'inclusive' && rate > 0) {
+      var factor = 1 + rate / 100;
+      var taxShare = ((1 - 1 / factor) * 100).toFixed(1);
+      note.textContent = 'Tax-Inclusive mode (' + rate + '% VAT/GST): tax represents ~' + taxShare + '% of gross price; exports include tax_mode & tax_rate_pct.';
+    } else {
+      note.textContent = 'Tax-Exclusive mode (' + rate + '%): figures treat tax outside base buffer/margin math.';
+    }
+  }
+
+  function patchExportsWithTax(){
+    var origCreate = Blob;
+    if (window.__tbTaxBlobPatched) return;
+    window.__tbTaxBlobPatched = true;
+    window.Blob = function(parts, opts){
+      var modeEl = document.getElementById('taxModeSelect');
+      var rateEl = document.getElementById('taxRateInput');
+      var mode = modeEl ? modeEl.value : 'exclusive';
+      var rate = rateEl ? (parseFloat(rateEl.value) || 0) : 0;
+      if (opts && opts.type && opts.type.indexOf('text/csv') !== -1 && Array.isArray(parts)) {
+        var joined = parts.join('');
+        if (joined.indexOf('tax_mode,') === -1) {
+          parts = ['tax_mode,' + mode + '
+tax_rate_pct,' + rate + '
+'].concat(parts);
+        }
+      }
+      return new origCreate(parts, opts);
+    };
+  }
+
+  function init(){
+    ensureTaxControls();
+    patchExportsWithTax();
+    var initState = getInitialTax();
+    var modeEl = document.getElementById('taxModeSelect');
+    var rateEl = document.getElementById('taxRateInput');
+    if (modeEl) modeEl.value = initState.mode;
+    if (rateEl) rateEl.value = String(initState.rate);
+    updateTaxNote(initState.mode, initState.rate);
+
+    function onChange(){
+      var m = modeEl ? modeEl.value : 'exclusive';
+      var r = rateEl ? Math.max(0, Math.min(100, parseFloat(rateEl.value) || 0)) : 0;
+      syncUrlAndStorage(m, r);
+      updateTaxNote(m, r);
+    }
+    if (modeEl) modeEl.addEventListener('change', onChange);
+    if (rateEl) rateEl.addEventListener('input', onChange);
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
   }
 })();
 </script>
