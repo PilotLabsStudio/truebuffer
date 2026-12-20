@@ -24,6 +24,12 @@
     .note{margin-top:14px;font-size:12px;color:#93a6d6}
     @media (max-width:640px){.grid,.breakdown{grid-template-columns:1fr}}
   </style>
+
+<style id="v13PolishStyle">
+  #scenarioRows tr td { padding: 8px 6px; border-top: 1px solid #1f2d52; color: #dbe5ff; }
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+</style>
+
 </head>
 <body>
   <div class="card">
@@ -318,6 +324,102 @@
     };
     actions.appendChild(linkBtn);
   }
+})();
+</script>
+
+
+<script id="v13FixScript">
+(function(){
+  function ensureCsv(){
+    var actions = document.querySelector('.actions');
+    if (actions && !document.getElementById('csvBtnV13')) {
+      var btn = document.createElement('button');
+      btn.id = 'csvBtnV13';
+      btn.type = 'button';
+      btn.className = 'btn';
+      btn.textContent = 'Download CSV';
+      btn.onclick = function(){
+        var orders = parseFloat((document.getElementById('orders')||{}).value) || 0;
+        var retRate = parseFloat((document.getElementById('retRate')||{}).value) || 0;
+        var retCost = parseFloat((document.getElementById('retCost')||{}).value) || 0;
+        var salvage = parseFloat((document.getElementById('salvage')||{}).value) || 0;
+        var cogs = parseFloat((document.getElementById('cogs')||{}).value) || 0;
+        var fx = parseFloat((document.getElementById('fx')||{}).value) || 0;
+        var rows = [
+          'metric,value',
+          'orders,' + orders,
+          'return_rate_pct,' + retRate,
+          'return_cost_cad,' + retCost,
+          'salvage_pct,' + salvage,
+          'cogs_cad,' + cogs,
+          'fx_pct,' + fx
+        ];
+        var blob = new Blob([rows.join('\n') + '\n'], {type:'text/csv'});
+        var a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'truebuffer-v1.3-summary.csv';
+        a.click();
+      };
+      actions.appendChild(btn);
+    }
+  }
+  function hydrateFallback(){
+    var ordersEl = document.getElementById('orders');
+    var retRateEl = document.getElementById('retRate');
+    var retCostEl = document.getElementById('retCost');
+    var salvageEl = document.getElementById('salvage');
+    var cogsEl = document.getElementById('cogs');
+    var fxEl = document.getElementById('fx');
+    var orders = ordersEl ? (parseFloat(ordersEl.value) || 0) : 0;
+    var retRate = retRateEl ? (parseFloat(retRateEl.value) || 0) : 0;
+    var retCost = retCostEl ? (parseFloat(retCostEl.value) || 0) : 0;
+    var salvage = salvageEl ? (parseFloat(salvageEl.value) || 0) : 0;
+    var cogs = cogsEl ? (parseFloat(cogsEl.value) || 0) : 0;
+    var fx = fxEl ? (parseFloat(fxEl.value) || 0) : 0;
+
+    var priceEl = document.getElementById('price');
+    var marginEl = document.getElementById('marginPct');
+    var price = priceEl ? (parseFloat(priceEl.value) || 45) : 45;
+    var marginPct = marginEl ? (parseFloat(marginEl.value) || 22) : 22;
+
+    var r = retRate / 100, s = salvage / 100, f = fx / 100;
+    var buffer = (orders * r * retCost + orders * r * cogs * (1 - s)) * (1 + f);
+    var mBefore = orders * price * (marginPct / 100);
+    var mAfter = mBefore - buffer;
+    var rev = orders * price;
+    var effPct = rev ? (mAfter / rev) * 100 : 0;
+    var unitRet = (retCost + cogs * (1 - s)) * (1 + f);
+    var beRate = (unitRet > 0 && orders > 0) ? Math.min(100, (mBefore / (orders * unitRet)) * 100) : 0;
+
+    var setT = function(id, v){ var e = document.getElementById(id); if (e) e.textContent = v; };
+    setT('mBefore', 'CA$' + mBefore.toFixed(2));
+    setT('mAfter', 'CA$' + mAfter.toFixed(2));
+    setT('mPct', effPct.toFixed(1) + '%');
+    setT('beRate', beRate.toFixed(1) + '%');
+
+    var tbody = document.getElementById('scenarioRows');
+    if (tbody && !tbody.children.length) {
+      var scenarios = [
+        {label:'Calm', o:0.9, r:0.75, fx:-0.3},
+        {label:'Peak Q4', o:1.8, r:1.25, fx:0.5},
+        {label:'High-Return Spike', o:1.0, r:1.75, fx:1.0}
+      ];
+      tbody.innerHTML = scenarios.map(function(sc){
+        var o = Math.round(orders * sc.o);
+        var rr = Math.max(0, +(retRate * sc.r).toFixed(1));
+        var ff = Math.max(0, +(fx + sc.fx).toFixed(1));
+        var b = (o * (rr/100) * retCost + o * (rr/100) * cogs * (1 - s)) * (1 + ff/100);
+        var after = (o * price * (marginPct/100)) - b;
+        return '<tr><td>'+sc.label+'</td><td>'+o+'</td><td>'+rr.toFixed(1)+'%</td><td>CA$'+b.toFixed(2)+'</td><td>CA$'+after.toFixed(2)+'</td></tr>';
+      }).join('');
+    }
+  }
+  ensureCsv();
+  hydrateFallback();
+  ['orders','retRate','retCost','salvage','cogs','fx'].forEach(function(id){
+    var e = document.getElementById(id);
+    if (e) e.addEventListener('input', hydrateFallback);
+  });
 })();
 </script>
 
