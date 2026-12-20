@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>TrueBuffer — Return & Refund Buffer Calculator</title>
+  <style>
+    body{font-family:system-ui,-apple-system,sans-serif;background:#0b1020;color:#e8eefc;margin:0;padding:24px}
+    .card{max-width:720px;margin:0 auto;background:#131b33;border:1px solid #26335c;border-radius:14px;padding:24px}
+    .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+    label{display:flex;flex-direction:column;font-size:13px;gap:6px;color:#b8c6e8}
+    input{padding:10px;border-radius:8px;border:1px solid #334477;background:#0c1326;color:#fff;font-size:15px}
+    .out{margin-top:18px;padding:16px;border-radius:10px;background:#0c1326;display:flex;justify-content:space-between;gap:16px}
+    .cta{display:inline-block;margin-top:16px;background:#22c55e;color:#052e16;font-weight:700;padding:12px 18px;border-radius:10px;text-decoration:none}
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>TrueBuffer</h1>
+    <p>Return shipping, restocking, and FX slippage buffer for Etsy, TikTok Shop, and eBay sellers.</p>
+    <div class="grid">
+      <label>Orders / Month <input id="orders" type="number" value="100"></label>
+      <label>Return Rate % <input id="retRate" type="number" step="0.1" value="8"></label>
+      <label>Return Label + Handling (CAD$) <input id="retCost" type="number" step="0.1" value="9"></label>
+      <label>Salvage Recovery % <input id="salvage" type="number" step="1" value="40"></label>
+      <label>Unit COGS (CAD$) <input id="cogs" type="number" step="0.1" value="12"></label>
+      <label>FX Slippage % <input id="fx" type="number" step="0.1" value="1.5"></label>
+    </div>
+    <div class="out">
+      <div><div>MONTHLY BUFFER NEEDED</div><strong id="buf" style="font-size:24px">CA$0.00</strong></div>
+      <div><div>BUFFER / ORDER</div><strong id="perOrder" style="font-size:24px">CA$0.00</strong></div>
+    </div>
+    <a class="cta" href="https://pilotlabsstudio.github.io/truemargin/">Back to TrueMargin Calculator</a>
+  </div>
+  <script>
+    const ids=['orders','retRate','retCost','salvage','cogs','fx'];
+    const els=Object.fromEntries(ids.map(id=>[id,document.getElementById(id)]));
+    const calc=()=>{
+      const orders=+els.orders.value||0;
+      const r=(+els.retRate.value||0)/100;
+      const retCost=+els.retCost.value||0;
+      const salv=(+els.salvage.value||0)/100;
+      const cogs=+els.cogs.value||0;
+      const fx=(+els.fx.value||0)/100;
+      const total=(orders*r*(retCost+cogs*(1-salv)))*(1+fx);
+      els.buf.textContent='CA$'+total.toFixed(2);
+      els.perOrder.textContent='CA$'+(orders?total/orders:0).toFixed(2);
+    };
+    ids.forEach(id=>els[id].addEventListener('input',calc));
+    calc();
+  </script>
+</body>
+</html>
