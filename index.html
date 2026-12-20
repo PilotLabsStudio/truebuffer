@@ -423,5 +423,160 @@
 })();
 </script>
 
+
+<script id="currencyUiScript">
+(function(){
+  var CURRENCIES = {
+    CAD: { symbol: 'CA$', rate: 1.0,      decimals: 2, name: 'Canadian Dollar' },
+    USD: { symbol: '$',   rate: 0.6928,   decimals: 2, name: 'US Dollar' },
+    EUR: { symbol: '€',   rate: 0.66,     decimals: 2, name: 'Euro' },
+    GBP: { symbol: '£',   rate: 0.57,     decimals: 2, name: 'British Pound' },
+    JPY: { symbol: '¥',   rate: 108.0,    decimals: 0, name: 'Japanese Yen' },
+    AUD: { symbol: 'A$',  rate: 1.10,     decimals: 2, name: 'Australian Dollar' },
+    CHF: { symbol: 'CHF ',rate: 0.62,     decimals: 2, name: 'Swiss Franc' },
+    CNY: { symbol: '¥',   rate: 5.05,     decimals: 2, name: 'Chinese Yuan' },
+    INR: { symbol: '₹',   rate: 59.0,     decimals: 2, name: 'Indian Rupee' },
+    MXN: { symbol: 'MX$', rate: 14.2,     decimals: 2, name: 'Mexican Peso' },
+    SGD: { symbol: 'S$',  rate: 0.94,     decimals: 2, name: 'Singapore Dollar' },
+    HKD: { symbol: 'HK$', rate: 5.40,     decimals: 2, name: 'Hong Kong Dollar' },
+    KRW: { symbol: '₩',   rate: 931.71,   decimals: 0, name: 'South Korean Won' },
+    BRL: { symbol: 'R$',  rate: 4.25,     decimals: 2, name: 'Brazilian Real' },
+    NZD: { symbol: 'NZ$', rate: 1.20,     decimals: 2, name: 'New Zealand Dollar' },
+    SEK: { symbol: 'kr ', rate: 7.55,     decimals: 2, name: 'Swedish Krona' },
+    NOK: { symbol: 'kr ', rate: 7.75,     decimals: 2, name: 'Norwegian Krone' },
+    DKK: { symbol: 'kr ', rate: 4.92,     decimals: 2, name: 'Danish Krone' },
+    PLN: { symbol: 'zł ', rate: 2.82,     decimals: 2, name: 'Polish Zloty' },
+    THB: { symbol: '฿',   rate: 23.8,     decimals: 2, name: 'Thai Baht' },
+    ZAR: { symbol: 'R ',  rate: 12.6,     decimals: 2, name: 'South African Rand' },
+    AED: { symbol: 'AED ',rate: 2.55,     decimals: 2, name: 'UAE Dirham' },
+    SAR: { symbol: 'SAR ',rate: 2.60,     decimals: 2, name: 'Saudi Riyal' }
+  };
+
+  function getInitialCurrency(){
+    var params = new URLSearchParams(window.location.search);
+    var q = (params.get('curr') || '').toUpperCase();
+    if (CURRENCIES[q]) return q;
+    try {
+      var saved = (localStorage.getItem('truebuffer_currency') || '').toUpperCase();
+      if (CURRENCIES[saved]) return saved;
+    } catch (e) {}
+    return 'CAD';
+  }
+
+  function buildOptionsHtml(){
+    return Object.keys(CURRENCIES).map(function(code){
+      var c = CURRENCIES[code];
+      return '<option value="' + code + '">' + code + ' — ' + c.name + '</option>';
+    }).join('');
+  }
+
+  function ensureSelector(){
+    var sel = document.getElementById('currencySelect');
+    if (sel) {
+      sel.innerHTML = buildOptionsHtml();
+      return sel;
+    }
+    var presetBar = document.querySelector('.presets, .preset-row, [class*="preset"]');
+    var wrap = document.createElement('div');
+    wrap.className = 'curr-wrap';
+    wrap.innerHTML = '<label for="currencySelect">Currency</label><select id="currencySelect">' + buildOptionsHtml() + '</select>';
+    if (presetBar && presetBar.parentNode) {
+      presetBar.appendChild(wrap);
+    } else {
+      var header = document.querySelector('h1');
+      if (header && header.parentNode) header.parentNode.appendChild(wrap);
+    }
+    return document.getElementById('currencySelect');
+  }
+
+  function formatMoney(cadValue, code){
+    var cfg = CURRENCIES[code] || CURRENCIES.CAD;
+    var converted = cadValue * cfg.rate;
+    var opts = {
+      minimumFractionDigits: cfg.decimals,
+      maximumFractionDigits: cfg.decimals
+    };
+    return cfg.symbol + converted.toLocaleString(undefined, opts);
+  }
+
+  function resetSnapshots(){
+    var walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null, false);
+    var node;
+    while ((node = walker.nextNode())) {
+      delete node._baseCadText;
+    }
+  }
+
+  function convertVisibleMoney(code){
+    var walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null, false);
+    var node;
+    while ((node = walker.nextNode())) {
+      var txt = node.nodeValue;
+      if (!txt || txt.indexOf('CA$') === -1) continue;
+      if (!node._baseCadText) node._baseCadText = txt;
+      node.nodeValue = node._baseCadText.replace(/CA\$(-?\d[\d,]*(?:\.\d+)?)/g, function(_, num){
+        var val = parseFloat(num.replace(/,/g, ''));
+        if (isNaN(val)) return _;
+        return formatMoney(val, code);
+      });
+    }
+    var cfg = CURRENCIES[code] || CURRENCIES.CAD;
+    var labels = document.querySelectorAll('label');
+    labels.forEach(function(lbl){
+      if (!lbl._baseLabel) lbl._baseLabel = lbl.textContent;
+      lbl.textContent = lbl._baseLabel.replace(/\(CAD\$\)/g, '(' + cfg.symbol.trim() + ')');
+    });
+  }
+
+  function refreshLiveRates(activeCode){
+    fetch('https://open.er-api.com/v6/latest/CAD')
+      .then(function(r){ return r.ok ? r.json() : null; })
+      .then(function(data){
+        if (!data || !data.rates) return;
+        Object.keys(CURRENCIES).forEach(function(code){
+          if (typeof data.rates[code] === 'number') {
+            CURRENCIES[code].rate = data.rates[code];
+          }
+        });
+        resetSnapshots();
+        convertVisibleMoney(activeCode);
+      })
+      .catch(function(){ /* Keep baseline/fallback rates offline */ });
+  }
+
+  function init(){
+    var sel = ensureSelector();
+    var code = getInitialCurrency();
+    if (sel) {
+      sel.value = code;
+      sel.addEventListener('change', function(){
+        var next = sel.value;
+        try { localStorage.setItem('truebuffer_currency', next); } catch (e) {}
+        var url = new URL(window.location.href);
+        url.searchParams.set('curr', next);
+        window.history.replaceState({}, '', url.toString());
+        convertVisibleMoney(next);
+      });
+    }
+    setTimeout(function(){
+      convertVisibleMoney(code);
+      refreshLiveRates(code);
+    }, 60);
+
+    document.addEventListener('input', function(){
+      var active = sel ? sel.value : code;
+      resetSnapshots();
+      setTimeout(function(){ convertVisibleMoney(active); }, 20);
+    });
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
+  }
+})();
+</script>
+
 </body>
 </html>
