@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>TrueBuffer <span style="font-size:13px;font-weight:500;color:#93a6d6">v1.3</span> — Return & Refund Buffer Calculator</title>
+  <title>TrueBuffer v1.3 — Return & Refund Buffer Calculator</title>
   <style>
     body{font-family:system-ui,-apple-system,sans-serif;background:#0b1020;color:#e8eefc;margin:0;padding:24px}
     .card{max-width:760px;margin:0 auto;background:#131b33;border:1px solid #26335c;border-radius:14px;padding:24px}
@@ -241,9 +241,7 @@
     btn.id='csvBtnV13';btn.type='button';btn.className='btn';btn.textContent='Download CSV';
     btn.onclick=function(){
       var rows=['metric,value','orders,'+val('orders'),'ret_rate_pct,'+val('retRate'),'fx_pct,'+val('fx')];
-      var blob=new Blob([rows.join('
-')+'
-'],{type:'text/csv'});
+      var blob=new Blob([rows.join('\n')+'\n'],{type:'text/csv'});
       var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='truebuffer-v1.3.csv';a.click();
     };
     actions.appendChild(btn);
@@ -762,9 +760,7 @@
       if (opts && opts.type && opts.type.indexOf('text/csv') !== -1 && Array.isArray(parts)) {
         var joined = parts.join('');
         if (joined.indexOf('tax_mode,') === -1) {
-          parts = ['tax_mode,' + mode + '
-tax_rate_pct,' + rate + '
-'].concat(parts);
+          parts = ['tax_mode,' + mode + '\ntax_rate_pct,' + rate + '\n'].concat(parts);
         }
       }
       return new origCreate(parts, opts);
