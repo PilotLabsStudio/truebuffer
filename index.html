@@ -33,21 +33,37 @@
     <a class="cta" href="https://pilotlabsstudio.github.io/truemargin/">Back to TrueMargin Calculator</a>
   </div>
   <script>
-    const ids=['orders','retRate','retCost','salvage','cogs','fx'];
-    const els=Object.fromEntries(ids.map(id=>[id,document.getElementById(id)]));
-    const calc=()=>{
-      const orders=+els.orders.value||0;
-      const r=(+els.retRate.value||0)/100;
-      const retCost=+els.retCost.value||0;
-      const salv=(+els.salvage.value||0)/100;
-      const cogs=+els.cogs.value||0;
-      const fx=(+els.fx.value||0)/100;
-      const total=(orders*r*(retCost+cogs*(1-salv)))*(1+fx);
-      els.buf.textContent='CA$'+total.toFixed(2);
-      els.perOrder.textContent='CA$'+(orders?total/orders:0).toFixed(2);
-    };
-    ids.forEach(id=>els[id].addEventListener('input',calc));
-    calc();
+    (function () {
+      function num(id) {
+        var el = document.getElementById(id);
+        return el ? (parseFloat(el.value) || 0) : 0;
+      }
+      function calc() {
+        var orders = num('orders');
+        var r = num('retRate') / 100;
+        var retCost = num('retCost');
+        var salv = num('salvage') / 100;
+        var cogs = num('cogs');
+        var fx = num('fx') / 100;
+        var total = (orders * r * (retCost + cogs * (1 - salv))) * (1 + fx);
+        var bufEl = document.getElementById('buf');
+        var perEl = document.getElementById('perOrder');
+        if (bufEl) bufEl.textContent = 'CA$' + total.toFixed(2);
+        if (perEl) perEl.textContent = 'CA$' + (orders ? (total / orders).toFixed(2) : '0.00');
+      }
+      ['orders', 'retRate', 'retCost', 'salvage', 'cogs', 'fx'].forEach(function (id) {
+        var el = document.getElementById(id);
+        if (el) {
+          el.addEventListener('input', calc);
+          el.addEventListener('change', calc);
+        }
+      });
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', calc);
+      } else {
+        calc();
+      }
+    })();
   </script>
 </body>
 </html>
