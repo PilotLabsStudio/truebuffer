@@ -799,5 +799,36 @@ tax_rate_pct,' + rate + '
 })();
 </script>
 
+
+<script id="taxPlacementFix">
+(function(){
+  function placeTaxBar(){
+    var wrap = document.querySelector('.tax-wrap');
+    var note = document.getElementById('taxModeNote');
+    var presetRow = document.querySelector('.presets, .preset-row, [class*="preset"]');
+    if (wrap && presetRow && presetRow.parentNode) {
+      var bar = document.getElementById('taxSubBar');
+      if (!bar) {
+        bar = document.createElement('div');
+        bar.id = 'taxSubBar';
+        bar.style.cssText = 'display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:10px 0 4px;';
+        presetRow.parentNode.insertBefore(bar, presetRow.nextSibling);
+      }
+      wrap.style.marginLeft = '0';
+      bar.appendChild(wrap);
+      if (note) {
+        note.style.marginTop = '0';
+        bar.appendChild(note);
+      }
+    }
+  }
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', function(){ setTimeout(placeTaxBar, 100); });
+  } else {
+    setTimeout(placeTaxBar, 100);
+  }
+})();
+</script>
+
 </body>
 </html>
